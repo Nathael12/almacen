@@ -1,4 +1,3 @@
-
 <?php
 
 // Evitar que PHP mande cualquier salida antes del PDF
@@ -328,4 +327,3 @@ $pdf->Output(
 );
 
 exit;
-

@@ -12,6 +12,32 @@ function pdfTexto($texto)
     return iconv('UTF-8', 'Windows-1252//TRANSLIT', $texto);
 }
 
+function lineasCelda($pdf, $ancho, $texto)
+{
+    $texto = pdfTexto($texto);
+    $anchoDisponible = $ancho - 2;
+    $lineas = 1;
+    $anchoLinea = 0;
+
+    for ($i = 0, $longitud = strlen($texto); $i < $longitud; $i++) {
+        if ($texto[$i] === "\n") {
+            $lineas++;
+            $anchoLinea = 0;
+            continue;
+        }
+
+        $anchoCaracter = $pdf->GetStringWidth($texto[$i]);
+        if ($anchoLinea + $anchoCaracter > $anchoDisponible) {
+            $lineas++;
+            $anchoLinea = $anchoCaracter;
+        } else {
+            $anchoLinea += $anchoCaracter;
+        }
+    }
+
+    return $lineas;
+}
+
 $mes = isset($_GET['mes'])
     ? (int)$_GET['mes']
     : (int)date('m');
@@ -28,12 +54,12 @@ if ($anio < 2000 || $anio > 2100) {
     $anio = (int)date('Y');
 }
 
-$inicioPeriodo = "01";
-
-$finPeriodo = date(
-    "t",
-    strtotime("$anio-$mes-01")
-);
+$primerDiaMes = sprintf('%04d-%02d-01', $anio, $mes);
+$ultimoDiaMes = date('Y-m-t', strtotime($primerDiaMes));
+$inicioSemana = date('Y-m-d', strtotime('monday this week', strtotime($primerDiaMes)));
+$numeroSemanas = (int)floor((strtotime($ultimoDiaMes) - strtotime($inicioSemana)) / (7 * 86400)) + 1;
+$inicioPeriodo = date('d', strtotime($primerDiaMes));
+$finPeriodo = date('d', strtotime($ultimoDiaMes));
 
 $mesNombre = [
     1 => 'ENERO',
@@ -59,8 +85,8 @@ $sql = "
     FROM salidas s
     INNER JOIN productos p
         ON p.id_producto = s.producto_id
-    WHERE MONTH(s.fecha_salida) = $mes
-    AND YEAR(s.fecha_salida) = $anio
+    WHERE s.fecha_salida >= '$primerDiaMes'
+    AND s.fecha_salida <= '$ultimoDiaMes'
     GROUP BY
         p.id_producto,
         p.nombre_comercial,
@@ -91,17 +117,7 @@ if ($result) {
         $diaSemana =
             (int)date('N', $timestamp);
 
-        if ($diaSemana <= 5) {
-
-            $diaMes =
-                (int)date('d', $timestamp);
-
-            $semana =
-                (int)ceil($diaMes / 7);
-
-            if ($semana > 5) {
-                $semana = 5;
-            }
+        $semana = (int)floor((strtotime(date('Y-m-d', $timestamp)) - strtotime($inicioSemana)) / (7 * 86400)) + 1;
 
             $reporte[$producto]['nombre'] =
                 $nombre;
@@ -121,7 +137,6 @@ if ($result) {
             $reporte[$producto]['datos']
                 [$semana]
                 [$diaSemana] += $cantidad_dia;
-        }
     }
 }
 
@@ -385,7 +400,7 @@ $pdf->Cell(
 $pdf->Ln(3);
 
 $anchoProducto = 80;
-$anchoDia = 7;
+$anchoDia = (277 - 80 - 22) / ($numeroSemanas * 7);
 $anchoTotal = 22;
 
 $pdf->SetFont(
@@ -411,10 +426,10 @@ $pdf->Cell(
     'C'
 );
 
-for ($i = 1; $i <= 5; $i++) {
+for ($i = 1; $i <= $numeroSemanas; $i++) {
 
     $pdf->Cell(
-        5 * $anchoDia,
+        7 * $anchoDia,
         6,
         $i . "° semana",
         1,
@@ -443,15 +458,9 @@ $pdf->SetFont(
     5.5
 );
 
-$diasLetras = [
-    'Lunes',
-    'Martes',
-    'Miérc.',
-    'Jueves',
-    'Viernes'
-];
+$diasLetras = ['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom'];
 
-for ($s = 1; $s <= 5; $s++) {
+for ($s = 1; $s <= $numeroSemanas; $s++) {
 
     foreach ($diasLetras as $d) {
 
@@ -476,10 +485,11 @@ $pdf->SetFont(
     7
 );
 
+$cantidadColumnas = $numeroSemanas * 7;
 $totalesColumnas =
     array_fill(
         1,
-        25,
+        $cantidadColumnas,
         0
     );
 
@@ -488,7 +498,7 @@ $totalGeneral = 0;
 if (count($reporte) === 0) {
 
     $pdf->Cell(
-        277,
+        80 + ($cantidadColumnas * $anchoDia) + $anchoTotal,
         10,
         pdfTexto(
             'No se encontraron registros de salidas en el mes seleccionado.'
@@ -501,6 +511,30 @@ if (count($reporte) === 0) {
 } else {
 
     foreach ($reporte as $producto) {
+
+        $altoFila = 5 * lineasCelda($pdf, $anchoProducto, $producto['nombre']);
+        if ($pdf->GetY() + $altoFila > $pdf->GetPageHeight() - 15) {
+            // Evitar que MultiCell salte de página a mitad de fila: las celdas
+            // numéricas se dibujan después usando la Y inicial de la descripción.
+            $pdf->AddPage();
+            $pdf->SetFont('Arial', 'B', 8);
+            $xInicioTabla = $pdf->GetX();
+            $yInicioTabla = $pdf->GetY();
+            $pdf->Cell($anchoProducto, 12, pdfTexto('Descripción del artículo (nombre, marca, cantidad)'), 1, 0, 'C');
+            for ($i = 1; $i <= $numeroSemanas; $i++) {
+                $pdf->Cell(7 * $anchoDia, 6, $i . "° semana", 1, 0, 'C');
+            }
+            $pdf->Cell($anchoTotal, 12, 'Total', 1, 0, 'C');
+            $pdf->SetXY($xInicioTabla + $anchoProducto, $yInicioTabla + 6);
+            $pdf->SetFont('Arial', 'B', 5.5);
+            for ($s = 1; $s <= $numeroSemanas; $s++) {
+                foreach ($diasLetras as $d) {
+                    $pdf->Cell($anchoDia, 6, pdfTexto($d), 1, 0, 'C');
+                }
+            }
+            $pdf->SetY($yInicioTabla + 12);
+            $pdf->SetFont('Arial', '', 7);
+        }
 
         $yInicioRow =
             $pdf->GetY();
@@ -529,9 +563,9 @@ if (count($reporte) === 0) {
 
         $totalProducto = 0;
 
-        for ($semana = 1; $semana <= 5; $semana++) {
+        for ($semana = 1; $semana <= $numeroSemanas; $semana++) {
 
-            for ($dia = 1; $dia <= 5; $dia++) {
+            for ($dia = 1; $dia <= 7; $dia++) {
 
                 $valor =
                     $producto['datos']
@@ -591,7 +625,7 @@ $pdf->Cell(
     'C'
 );
 
-for ($i = 1; $i <= 25; $i++) {
+for ($i = 1; $i <= $cantidadColumnas; $i++) {
 
     $pdf->Cell(
         $anchoDia,

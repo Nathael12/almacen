@@ -10,6 +10,44 @@ function pdfTexto($texto)
     return iconv('UTF-8', 'Windows-1252//TRANSLIT', $texto);
 }
 
+function lineasCelda($pdf, $ancho, $texto)
+{
+    $texto = pdfTexto($texto);
+    $anchoDisponible = $ancho - 2;
+    $lineas = 1;
+    $anchoLinea = 0;
+
+    for ($i = 0, $longitud = strlen($texto); $i < $longitud; $i++) {
+        if ($texto[$i] === "\n") {
+            $lineas++;
+            $anchoLinea = 0;
+            continue;
+        }
+
+        $anchoCaracter = $pdf->GetStringWidth($texto[$i]);
+        if ($anchoLinea + $anchoCaracter > $anchoDisponible) {
+            $lineas++;
+            $anchoLinea = $anchoCaracter;
+        } else {
+            $anchoLinea += $anchoCaracter;
+        }
+    }
+
+    return $lineas;
+}
+
+function encabezadoTabla($pdf)
+{
+    $pdf->SetFont('Arial', 'B', 9);
+    $pdf->Cell(25, 8, 'FECHA', 1, 0, 'C');
+    $pdf->Cell(25, 8, 'DIA', 1, 0, 'C');
+    $pdf->Cell(70, 8, 'REQUERIMIENTO', 1, 0, 'C');
+    $pdf->Cell(20, 8, 'CANT.', 1, 0, 'C');
+    $pdf->Cell(25, 8, 'SOLICITO', 1, 0, 'C');
+    $pdf->Cell(25, 8, 'ENTREGO', 1, 1, 'C');
+    $pdf->SetFont('Arial', '', 9);
+}
+
 $fecha_referencia = isset($_GET['fecha']) && !empty($_GET['fecha'])
     ? $_GET['fecha']
     : date('Y-m-d');
@@ -108,16 +146,7 @@ $pdf->Cell(
 
 $pdf->Ln(5);
 
-$pdf->SetFont('Arial', 'B', 9);
-
-$pdf->Cell(25, 8, 'FECHA', 1, 0, 'C');
-$pdf->Cell(25, 8, 'DIA', 1, 0, 'C');
-$pdf->Cell(70, 8, 'REQUERIMIENTO', 1, 0, 'C');
-$pdf->Cell(20, 8, 'CANT.', 1, 0, 'C');
-$pdf->Cell(25, 8, 'SOLICITO', 1, 0, 'C');
-$pdf->Cell(25, 8, 'ENTREGO', 1, 1, 'C');
-
-$pdf->SetFont('Arial', '', 9);
+encabezadoTabla($pdf);
 
 $sql = "
     SELECT
@@ -185,9 +214,20 @@ if (!$result || $result->num_rows === 0) {
 
         $total_articulos_semana += $cantidad;
 
+        $nombreProducto = (string)$row['nombre_comercial'];
+        $lineasProducto = lineasCelda($pdf, 70, $nombreProducto);
+        $altoFila = max(8, 5 * $lineasProducto);
+
+        if ($pdf->GetY() + $altoFila > $pdf->GetPageHeight() - 20) {
+            $pdf->AddPage();
+            encabezadoTabla($pdf);
+        }
+
+        $yFila = $pdf->GetY();
+
         $pdf->Cell(
             25,
-            8,
+            $altoFila,
             $fecha_formateada,
             1,
             0,
@@ -196,25 +236,22 @@ if (!$result || $result->num_rows === 0) {
 
         $pdf->Cell(
             25,
-            8,
+            $altoFila,
             pdfTexto($nombre_dia),
             1,
             0,
             'C'
         );
 
-        $pdf->Cell(
-            70,
-            8,
-            pdfTexto($row['nombre_comercial']),
-            1,
-            0,
-            'L'
-        );
+        $xProducto = $pdf->GetX();
+        // Mantener la celda de descripción del mismo alto que el resto de la fila.
+        $altoLineaProducto = $lineasProducto === 1 ? $altoFila : 5;
+        $pdf->MultiCell(70, $altoLineaProducto, pdfTexto($nombreProducto), 1, 'L');
+        $pdf->SetXY($xProducto + 70, $yFila);
 
         $pdf->Cell(
             20,
-            8,
+            $altoFila,
             $cantidad,
             1,
             0,
@@ -223,7 +260,7 @@ if (!$result || $result->num_rows === 0) {
 
         $pdf->Cell(
             25,
-            8,
+            $altoFila,
             '',
             1,
             0,
@@ -232,7 +269,7 @@ if (!$result || $result->num_rows === 0) {
 
         $pdf->Cell(
             25,
-            8,
+            $altoFila,
             '',
             1,
             1,
