@@ -5,6 +5,7 @@ include("../common/conexion.php");
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $nombre_comercial = trim($_POST['nombre_comercial'] ?? '');
+    $nombre_comercial = normalizarNombreProducto($nombre_comercial);
     $nombre_comun = trim($_POST['nombre_comun'] ?? '');
     $presentacion = $_POST['presentacion'] ?? null;
     $categoria = trim($_POST['categoria_producto'] ?? '');

@@ -267,7 +267,7 @@ $unidades =
                 <td>
 
                     <?= htmlspecialchars(
-                        $row['nombre_comercial']
+                        normalizarNombreProducto($row['nombre_comercial'])
                     ) ?>
 
                 </td>
@@ -378,7 +378,7 @@ $unidades =
                                 data-bs-target="#modalInactivarProducto"
                                 data-id="<?= $row['id_producto'] ?>"
                                 data-nombre="<?= htmlspecialchars(
-                                    $row['nombre_comercial'],
+                                    normalizarNombreProducto($row['nombre_comercial']),
                                     ENT_QUOTES
                                 ) ?>">
 
@@ -395,7 +395,7 @@ $unidades =
                                 onclick="cargarProducto(
                                     <?= $row['id_producto'] ?>,
                                     '<?= htmlspecialchars(
-                                        $row['nombre_comercial'],
+                                        normalizarNombreProducto($row['nombre_comercial']),
                                         ENT_QUOTES
                                     ) ?>'
                                 )">

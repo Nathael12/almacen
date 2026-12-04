@@ -105,7 +105,7 @@ if ($result) {
     while ($row = $result->fetch_assoc()) {
 
         $producto = $row['id_producto'];
-        $nombre = $row['nombre_comercial'];
+        $nombre = normalizarNombreProducto($row['nombre_comercial']);
         $fechaStr = $row['fecha_salida'];
 
         $cantidad_dia =

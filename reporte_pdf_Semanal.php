@@ -214,7 +214,7 @@ if (!$result || $result->num_rows === 0) {
 
         $total_articulos_semana += $cantidad;
 
-        $nombreProducto = (string)$row['nombre_comercial'];
+        $nombreProducto = normalizarNombreProducto($row['nombre_comercial']);
         $lineasProducto = lineasCelda($pdf, 70, $nombreProducto);
         $altoFila = max(8, 5 * $lineasProducto);
 

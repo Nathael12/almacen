@@ -262,7 +262,7 @@ $proveedores = $conn->query("
                 <td>
 
                     <?= htmlspecialchars(
-                        $row['nombre_comercial'] ?? '-'
+                        normalizarNombreProducto($row['nombre_comercial'] ?? '-')
                     ) ?>
 
                 </td>
@@ -422,7 +422,7 @@ $proveedores = $conn->query("
                             data-bs-target="#modalInactivarLote"
                             data-id="<?= $row['id_lote'] ?>"
                             data-nombre="<?= htmlspecialchars(
-                                $row['nombre_comercial'] ?? ''
+                                normalizarNombreProducto($row['nombre_comercial'] ?? '')
                             ) ?>"
                         >
 

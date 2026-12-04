@@ -491,7 +491,7 @@ $activos = $conn->query("
                 <td>
 
                     <?= htmlspecialchars(
-                        $row['nombre_comercial'] ?? '-'
+                        normalizarNombreProducto($row['nombre_comercial'] ?? '-')
                     ) ?>
 
                 </td>
@@ -695,7 +695,7 @@ $activos = $conn->query("
                 <td>
 
                     <?= htmlspecialchars(
-                        $row_s['nombre_comercial'] ?? '-'
+                        normalizarNombreProducto($row_s['nombre_comercial'] ?? '-')
                     ) ?>
 
                 </td>

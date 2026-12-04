@@ -69,7 +69,7 @@ while ($row_modal = $result_modal->fetch_assoc()):
                         <input type="text"
                                name="nombre_comercial"
                                class="form-control"
-                               value="<?= htmlspecialchars($row_modal['nombre_comercial']) ?>"
+                               value="<?= htmlspecialchars(normalizarNombreProducto($row_modal['nombre_comercial'])) ?>"
                                required>
 
                     </div>

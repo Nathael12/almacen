@@ -37,12 +37,15 @@ $nombre_mes = $meses[$mes];
 $sql = "
     SELECT
         p.nombre_comercial,
+        u.abreviatura AS unidad,
         SUM(l.cantidad) AS cantidad
     FROM lotes l
     INNER JOIN productos p
         ON l.producto_id = p.id_producto
+    LEFT JOIN unidad_medida u
+        ON p.unidad_id = u.id_unidad
     WHERE l.fecha_entrada BETWEEN '$primer_dia' AND '$ultimo_dia'
-    GROUP BY p.id_producto, p.nombre_comercial
+    GROUP BY p.id_producto, p.nombre_comercial, u.abreviatura
     ORDER BY p.nombre_comercial ASC
 ";
 
@@ -79,12 +82,13 @@ $pdf->Ln(8);
 
 $pdf->SetFont('Arial', 'B', 11);
 
-$pdf->Cell(130, 8, 'PRODUCTO', 1, 0, 'C');
-$pdf->Cell(50, 8, 'CANTIDAD', 1, 1, 'C');
+$pdf->Cell(115, 8, 'PRODUCTO', 1, 0, 'C');
+$pdf->Cell(35, 8, 'CANTIDAD', 1, 0, 'C');
+$pdf->Cell(30, 8, 'UNIDAD', 1, 1, 'C');
 
 $pdf->SetFont('Arial', '', 10);
 
-$total = 0;
+$totales_por_unidad = [];
 
 if ($resultado->num_rows > 0) {
 
@@ -93,15 +97,18 @@ if ($resultado->num_rows > 0) {
         $producto = iconv(
             'UTF-8',
             'windows-1252',
-            $fila['nombre_comercial']
+            normalizarNombreProducto($fila['nombre_comercial'])
         );
 
-        $cantidad = intval($fila['cantidad']);
+        $cantidad = $fila['cantidad'];
 
-        $pdf->Cell(130, 8, $producto, 1, 0, 'L');
-        $pdf->Cell(50, 8, $cantidad, 1, 1, 'C');
+        $pdf->Cell(115, 8, $producto, 1, 0, 'L');
+        $pdf->Cell(35, 8, $cantidad, 1, 0, 'C');
+        $pdf->Cell(30, 8, iconv('UTF-8', 'windows-1252', $fila['unidad'] ?? ''), 1, 1, 'C');
 
-        $total += $cantidad;
+        $unidad = $fila['unidad'] ?? 'Sin unidad';
+        $totales_por_unidad[$unidad] =
+            ($totales_por_unidad[$unidad] ?? 0) + $cantidad;
     }
 
 } else {
@@ -118,8 +125,11 @@ if ($resultado->num_rows > 0) {
 
 $pdf->SetFont('Arial', 'B', 10);
 
-$pdf->Cell(130, 8, 'TOTAL', 1, 0, 'R');
-$pdf->Cell(50, 8, $total, 1, 1, 'C');
+foreach ($totales_por_unidad as $unidad => $total) {
+    $pdf->Cell(115, 8, 'TOTAL', 1, 0, 'R');
+    $pdf->Cell(35, 8, $total, 1, 0, 'C');
+    $pdf->Cell(30, 8, iconv('UTF-8', 'windows-1252', $unidad), 1, 1, 'C');
+}
 
 $pdf->Ln(10);
 

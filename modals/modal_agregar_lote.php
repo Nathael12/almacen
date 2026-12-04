@@ -30,7 +30,7 @@
                             <?php while($p = $productos->fetch_assoc()): ?>
 
                                 <option value="<?= $p['id_producto'] ?>">
-                                    <?= htmlspecialchars($p['nombre_comercial']) ?>
+                                    <?= htmlspecialchars(normalizarNombreProducto($p['nombre_comercial'])) ?>
                                 </option>
 
                             <?php endwhile; ?>

@@ -72,7 +72,7 @@
                                     value="<?= $prod['id_producto'] ?>">
 
                                     <?= htmlspecialchars(
-                                        $prod['nombre_comercial']
+                                        normalizarNombreProducto($prod['nombre_comercial'])
                                     ) ?>
 
                                 </option>

@@ -51,7 +51,7 @@ if ($result_modal && $result_modal->num_rows > 0):
                             <?php foreach ($lista_productos as $p): ?>
                             <option value="<?= $p['id_producto'] ?>" 
                                     <?= $p['id_producto'] == $row['producto_id'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($p['nombre_comercial']) ?>
+                                <?= htmlspecialchars(normalizarNombreProducto($p['nombre_comercial'])) ?>
                             </option>
                             <?php endforeach; ?>
                         </select>

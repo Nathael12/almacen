@@ -36,8 +36,11 @@ function pdfTexto($texto)
 $sql = "
     SELECT 
         p.nombre_comercial,
+        u.abreviatura AS unidad,
         IFNULL(SUM(l.cantidad), 0) AS cantidad
     FROM productos p
+    LEFT JOIN unidad_medida u
+        ON p.unidad_id = u.id_unidad
     LEFT JOIN lotes l
         ON p.id_producto = l.producto_id
         AND l.estado = 1
@@ -191,16 +194,8 @@ $pdf->Cell(
     'C'
 );
 
-$pdf->Cell(
-    35,
-    9,
-    pdfTexto(
-        'CANTIDAD'
-    ),
-    1,
-    1,
-    'C'
-);
+$pdf->Cell(20, 9, pdfTexto('CANTIDAD'), 1, 0, 'C');
+$pdf->Cell(15, 9, pdfTexto('UNIDAD'), 1, 1, 'C');
 
 // =====================================================
 // PRODUCTOS
@@ -212,17 +207,19 @@ $pdf->SetFont(
     9
 );
 
-$total_productos = 0;
+$totales_por_unidad = [];
 
 if ($result && $result->num_rows > 0) {
 
     while ($row = $result->fetch_assoc()) {
 
-        $nombre = $row['nombre_comercial'];
+        $nombre = normalizarNombreProducto($row['nombre_comercial']);
 
-        $cantidad = (int)$row['cantidad'];
+        $cantidad = $row['cantidad'];
 
-        $total_productos += $cantidad;
+        $unidad = $row['unidad'] ?? 'Sin unidad';
+        $totales_por_unidad[$unidad] =
+            ($totales_por_unidad[$unidad] ?? 0) + $cantidad;
 
         $pdf->Cell(
             135,
@@ -233,10 +230,12 @@ if ($result && $result->num_rows > 0) {
             'L'
         );
 
+        $pdf->Cell(20, 8, $cantidad, 1, 0, 'C');
+
         $pdf->Cell(
-            35,
+            15,
             8,
-            $cantidad,
+            pdfTexto($row['unidad'] ?? ''),
             1,
             1,
             'C'
@@ -253,25 +252,11 @@ if ($result && $result->num_rows > 0) {
         9
     );
 
-    $pdf->Cell(
-        135,
-        8,
-        pdfTexto(
-            'TOTAL DE PRODUCTOS EN INVENTARIO'
-        ),
-        1,
-        0,
-        'R'
-    );
-
-    $pdf->Cell(
-        35,
-        8,
-        $total_productos,
-        1,
-        1,
-        'C'
-    );
+    foreach ($totales_por_unidad as $unidad => $total) {
+        $pdf->Cell(135, 8, pdfTexto('TOTAL DE PRODUCTOS EN ' . $unidad), 1, 0, 'R');
+        $pdf->Cell(20, 8, $total, 1, 0, 'C');
+        $pdf->Cell(15, 8, pdfTexto($unidad), 1, 1, 'C');
+    }
 
 } else {
 

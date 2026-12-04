@@ -1028,10 +1028,7 @@ $ultimas_salidas = $conn->query("
                                     <td>
 
                                         <?= htmlspecialchars(
-                                            $lote[
-                                                'nombre_comercial'
-                                            ]
-                                            ?? '-'
+                                            normalizarNombreProducto($lote['nombre_comercial'] ?? '-')
                                         ) ?>
 
                                     </td>
@@ -1172,10 +1169,7 @@ $ultimas_salidas = $conn->query("
                                     <strong>
 
                                         <?= htmlspecialchars(
-                                            $salida[
-                                                'nombre_comercial'
-                                            ]
-                                            ?? '-'
+                                            normalizarNombreProducto($salida['nombre_comercial'] ?? '-')
                                         ) ?>
 
                                     </strong>

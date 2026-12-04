@@ -7,6 +7,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
     $nombre_comercial = trim($_POST['nombre_comercial'] ?? '');
+    $nombre_comercial = normalizarNombreProducto($nombre_comercial);
     $nombre_comun = trim($_POST['nombre_comun'] ?? '');
     $presentacion = $_POST['presentacion'] ?? null;
     $categoria_producto = trim($_POST['categoria_producto'] ?? '');
