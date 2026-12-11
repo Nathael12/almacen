@@ -1,24 +1,27 @@
 <?php
 session_start();
-include("common/conexion.php");
+require_once("common/conexion.php");
+require_once("common/permisos.php");
 $error = "";
 if (isset($_POST['login'])) {
-    $usuario = mysqli_real_escape_string($conn, $_POST['usuario']);
-    $password = $_POST['password'];
-
-    $result = mysqli_query($conn, "SELECT * FROM usuarios WHERE usuario='$usuario'");
-    
-    if (mysqli_num_rows($result) == 1) {
-        $user = mysqli_fetch_assoc($result);
-
-        if (password_verify($password, $user['password'])) {
+    $usuario = trim($_POST['usuario'] ?? '');
+    $password = $_POST['password'] ?? '';
+    $stmt = $conn->prepare("SELECT id, usuario, nombre, password, rol, estado FROM usuarios WHERE usuario = ? LIMIT 1");
+    $stmt->bind_param('s', $usuario);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    if ($user = $result->fetch_assoc()) {
+        if (password_verify($password, $user['password']) && ($user['estado'] ?? 'activo') === 'activo') {
+            session_regenerate_id(true);
+            $_SESSION['usuario_id'] = (int)$user['id'];
             $_SESSION['usuario'] = $user['usuario'];
             $_SESSION['nombre'] = $user['nombre'];
+            $_SESSION['rol'] = $user['rol'] ?? 'administrador';
 
             header("Location: index.php");
             exit();
         } else {
-            $error = "Contraseña incorrecta.";
+            $error = ($user['estado'] ?? 'activo') !== 'activo' ? "La cuenta está inactiva." : "Contraseña incorrecta.";
         }
     } else {
         $error = "El usuario no existe.";
@@ -34,8 +37,9 @@ if (isset($_POST['login'])) {
     <link rel="stylesheet" href="css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="css/login.css">
+    <link rel="stylesheet" href="css/tema.css">
 </head>
-<body>
+<body class="login-page">
 
 <div class="login-container">
     <div class="login-card">

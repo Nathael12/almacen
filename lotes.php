@@ -1,12 +1,14 @@
 <?php
 session_start();
+require_once("common/permisos.php");
+requierePermiso('lotes_ver');
 
 if (!isset($_SESSION['usuario'])) {
     header("Location: login.php");
     exit();
 }
 
-include("common/conexion.php");
+require_once("common/conexion.php");
 
 if (isset($_SESSION['mensaje'])) {
     $mensaje = $_SESSION['mensaje'];
@@ -137,10 +139,7 @@ $proveedores = $conn->query("
         href="css/bootstrap.min.css"
     >
 
-    <link
-        rel="stylesheet"
-        href="css/lotes.css"
-    >
+    <link rel="stylesheet" href="css/tema.css">
 
 </head>
 
@@ -172,6 +171,7 @@ $proveedores = $conn->query("
         <input
             type="text"
             name="q"
+            id="busquedaLotes"
             class="form-control me-2"
             placeholder="Buscar por producto o proveedor..."
             value="<?= htmlspecialchars($busqueda) ?>"
@@ -186,7 +186,7 @@ $proveedores = $conn->query("
 
         </button>
 
-        <button
+        <?php if (tienePermiso('lotes_crear')): ?><button
             type="button"
             class="btn btn-success ms-2"
             data-bs-toggle="modal"
@@ -195,7 +195,7 @@ $proveedores = $conn->query("
 
             Agregar
 
-        </button>
+        </button><?php endif; ?>
 
     </form>
 
@@ -203,7 +203,14 @@ $proveedores = $conn->query("
          TABLA
     =========================================== -->
 
-    <table class="table table-bordered table-striped">
+    <div class="tabla-local">
+    <div class="tabla-filtros" role="group" aria-label="Filtrar lotes por caducidad">
+        <button type="button" class="btn btn-sm btn-outline-primary active" data-table-filter="todos" aria-pressed="true"><i class="bi bi-stack me-1"></i>Lotes activos <span class="badge text-bg-primary" data-table-filter-count>0</span></button>
+        <button type="button" class="btn btn-sm btn-outline-success" data-table-filter="vigentes" aria-pressed="false"><i class="bi bi-check-circle me-1"></i>Vigentes <span class="badge text-bg-success" data-table-filter-count>0</span></button>
+        <button type="button" class="btn btn-sm btn-outline-warning" data-table-filter="por-caducar" aria-pressed="false"><i class="bi bi-hourglass-split me-1"></i>Por caducar <span class="badge text-bg-warning" data-table-filter-count>0</span></button>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-table-filter="vencidos" aria-pressed="false"><i class="bi bi-exclamation-circle me-1"></i>Vencidos <span class="badge text-bg-danger" data-table-filter-count>0</span></button>
+    </div>
+    <table class="table table-bordered table-striped" data-tabla-local data-search-input="#busquedaLotes">
 
         <thead class="table-dark">
 
@@ -243,7 +250,7 @@ $proveedores = $conn->query("
 
             ?>
 
-            <tr>
+            <tr data-fecha-caducidad="<?= htmlspecialchars($row['fecha_caducidad'] ?? '', ENT_QUOTES) ?>">
 
                 <!-- ==========================================
                      NUMERO
@@ -402,7 +409,7 @@ $proveedores = $conn->query("
 
                         <!-- EDITAR -->
 
-                        <button
+                        <?php if (tienePermiso('lotes_editar')): ?><button
                             type="button"
                             class="btn btn-warning btn-sm"
                             data-bs-toggle="modal"
@@ -411,11 +418,11 @@ $proveedores = $conn->query("
 
                             Editar
 
-                        </button>
+                        </button><?php endif; ?>
 
                         <!-- BORRAR -->
 
-                        <button
+                        <?php if (tienePermiso('lotes_borrar')): ?><button
                             type="button"
                             class="btn btn-danger btn-sm"
                             data-bs-toggle="modal"
@@ -428,7 +435,7 @@ $proveedores = $conn->query("
 
                             Borrar
 
-                        </button>
+                        </button><?php endif; ?>
 
                     </div>
 
@@ -458,6 +465,7 @@ $proveedores = $conn->query("
         </tbody>
 
     </table>
+    </div>
 
 </div>
 
@@ -465,19 +473,19 @@ $proveedores = $conn->query("
      MODAL AGREGAR LOTE
 =========================================== -->
 
-<?php include_once('modals/modal_agregar_lote.php'); ?>
+<?php if (tienePermiso('lotes_crear')) include_once('modals/modal_agregar_lote.php'); ?>
 
 <!-- ==========================================
      MODALES EDITAR LOTE
 =========================================== -->
 
-<?php include_once('modals/modal_editar_lote.php'); ?>
+<?php if (tienePermiso('lotes_editar')) include_once('modals/modal_editar_lote.php'); ?>
 
 <!-- ==========================================
      MODAL INACTIVAR LOTE
 =========================================== -->
 
-<div
+<?php if (tienePermiso('lotes_borrar')): ?><div
     class="modal fade"
     id="modalInactivarLote"
     tabindex="-1"
@@ -581,13 +589,14 @@ $proveedores = $conn->query("
 
     </div>
 
-</div>
+</div><?php endif; ?>
 
 <!-- ==========================================
      BOOTSTRAP
 =========================================== -->
 
 <script src="js/bootstrap.bundle.min.js"></script>
+<script src="js/tablas-local.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <?php if (isset($mensaje)): ?>
 <script>

@@ -1,6 +1,8 @@
 <?php
+require_once 'common/permisos.php';
+requierePermiso('reportes_ver');
 
-include("common/conexion.php");
+require_once("common/conexion.php");
 
 $sql = "
 SELECT DISTINCT DATE(fecha_salida) AS fecha
@@ -57,74 +59,7 @@ krsort($semanas);
     <title>Historial de Reportes Semanales</title>
 
     <link rel="stylesheet" href="css/bootstrap.min.css">
-    <link rel="stylesheet" href="css/registro.css">
-
-    <style>
-
-        body {
-            background-image: linear-gradient(
-                rgba(0, 0, 0, 0.88),
-                rgba(0, 0, 0, 0.88)
-            ), url('imagenes/fondoPrin.jpg');
-
-            background-size: cover;
-            background-repeat: no-repeat;
-            background-position: center;
-            background-attachment: fixed;
-        }
-
-        .main-card {
-            background: rgba(15, 15, 15, 0.90);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 15px;
-            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.55);
-            padding: 2rem;
-        }
-
-        .main-card h2 {
-            color: white !important;
-            font-weight: 700;
-            text-shadow: 2px 2px 10px rgba(0, 0, 0, 0.7);
-        }
-
-        .main-card p {
-            color: #eeeeee !important;
-        }
-
-        .table {
-            vertical-align: middle;
-        }
-
-        .table thead th {
-            text-align: center;
-        }
-
-        .btn-pdf {
-            min-width: 100px;
-            background-color: #747e88 !important;
-            border-color: #747e88 !important;
-            color: white !important;
-        }
-
-        .btn-pdf:hover {
-            background-color: #66707a !important;
-            border-color: #66707a !important;
-            color: white !important;
-        }
-
-        .btn-regresar {
-            background-color: #747e88;
-            border-color: #747e88;
-            color: white;
-        }
-
-        .btn-regresar:hover {
-            background-color: #66707a;
-            border-color: #66707a;
-            color: white;
-        }
-
-    </style>
+    <link rel="stylesheet" href="css/tema.css">
 
 </head>
 
@@ -167,9 +102,9 @@ krsort($semanas);
 
         <?php else: ?>
 
-            <div class="table-responsive">
+            <div class="tabla-local">
 
-                <table class="table table-bordered table-hover">
+                <table class="table table-bordered table-hover" data-tabla-local>
 
                     <thead class="table-dark">
 
@@ -268,6 +203,7 @@ krsort($semanas);
 </div>
 
 <script src="js/bootstrap.bundle.min.js"></script>
+<script src="js/tablas-local.js"></script>
 
 </body>
 

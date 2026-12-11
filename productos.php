@@ -1,6 +1,8 @@
 <?php
 
 session_start();
+require_once("common/permisos.php");
+requierePermiso('productos_ver');
 
 if (!isset($_SESSION['usuario'])) {
 
@@ -9,7 +11,7 @@ if (!isset($_SESSION['usuario'])) {
 
 }
 
-include("common/conexion.php");
+require_once("common/conexion.php");
 
 // MENSAJES
 
@@ -143,8 +145,7 @@ $unidades =
     <link rel="stylesheet"
           href="css/bootstrap.min.css">
 
-    <link rel="stylesheet"
-          href="css/registro.css">
+    <link rel="stylesheet" href="css/tema.css">
 
 </head>
 
@@ -179,6 +180,7 @@ $unidades =
 
         <input type="text"
                name="q"
+               id="busquedaProductos"
                class="form-control me-2"
                placeholder="Buscar producto..."
                value="<?= htmlspecialchars($busqueda) ?>">
@@ -189,20 +191,21 @@ $unidades =
 
         </button>
 
-        <button type="button"
+        <?php if (tienePermiso('productos_crear')): ?><button type="button"
                 class="btn btn-success ms-2"
                 data-bs-toggle="modal"
                 data-bs-target="#modalAgregarProducto">
 
             Agregar
 
-        </button>
+        </button><?php endif; ?>
 
     </form>
 
     <!-- TABLA -->
 
-    <table class="table table-bordered table-striped">
+    <div class="tabla-local">
+    <table class="table table-bordered table-striped" data-tabla-local data-search-input="#busquedaProductos">
 
         <thead class="table-dark">
 
@@ -362,17 +365,17 @@ $unidades =
 
                         <!-- EDITAR -->
 
-                        <button class="btn btn-warning btn-sm"
+                        <?php if (tienePermiso('productos_editar')): ?><button class="btn btn-warning btn-sm"
                                 data-bs-toggle="modal"
                                 data-bs-target="#modalEditar<?= $row['id_producto'] ?>">
 
                             Editar
 
-                        </button>
+                        </button><?php endif; ?>
 
                         <!-- BORRAR -->
 
-                        <button type="button"
+                        <?php if (tienePermiso('productos_borrar')): ?><button type="button"
                                 class="btn btn-danger btn-sm"
                                 data-bs-toggle="modal"
                                 data-bs-target="#modalInactivarProducto"
@@ -384,11 +387,11 @@ $unidades =
 
                             Borrar
 
-                        </button>
+                        </button><?php endif; ?>
 
                         <!-- USAR -->
 
-                        <button type="button"
+                        <?php if (tienePermiso('salidas_crear')): ?><button type="button"
                                 class="btn btn-success btn-sm"
                                 data-bs-toggle="modal"
                                 data-bs-target="#modalUsarProducto"
@@ -402,7 +405,7 @@ $unidades =
 
                             Usar
 
-                        </button>
+                        </button><?php endif; ?>
 
                     </div>
 
@@ -430,30 +433,32 @@ $unidades =
         </tbody>
 
     </table>
+    </div>
 
 </div>
 
 <!-- MODALES -->
 
-<?php include_once(
+<?php if (tienePermiso('productos_crear')) include_once(
     'modals/modal_agregar_producto.php'
 ); ?>
 
-<?php include_once(
+<?php if (tienePermiso('productos_editar')) include_once(
     'modals/modal_editar_productos.php'
 ); ?>
 
-<?php include_once(
+<?php if (tienePermiso('salidas_crear')) include_once(
     'modals/modal_usar_producto.php'
 ); ?>
 
-<?php include_once(
+<?php if (tienePermiso('productos_borrar')) include_once(
     'modals/modal_borrar_producto.php'
 ); ?>
 
 <!-- BOOTSTRAP -->
 
 <script src="js/bootstrap.bundle.min.js"></script>
+<script src="js/tablas-local.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <?php if (isset($mensaje)): ?>
 <script>

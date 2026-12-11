@@ -1,10 +1,12 @@
 <?php
 
 session_start();
+require_once("common/permisos.php");
+requierePermiso('registros_ver');
 
 $logged = $_SESSION['LOGGED'] ?? 0;
 
-include("common/conexion.php");
+require_once("common/conexion.php");
 
 /* =========================================================
    MENSAJES
@@ -279,10 +281,7 @@ $activos = $conn->query("
     href="css/bootstrap.min.css"
 >
 
-<link
-    rel="stylesheet"
-    href="css/registro.css"
->
+<link rel="stylesheet" href="css/tema.css">
 </head>
 
 <body>
@@ -407,8 +406,22 @@ $activos = $conn->query("
      TABLA DE INVENTARIO ACTUAL
 ====================================================== -->
 
+<ul class="nav nav-tabs tabla-tabs" id="tabsRegistro" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="tab-inventario-link" data-bs-toggle="tab" data-bs-target="#tab-inventario" type="button" role="tab" aria-controls="tab-inventario" aria-selected="true"><i class="bi bi-box-seam me-1"></i>Inventario actual</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-salidas-link" data-bs-toggle="tab" data-bs-target="#tab-salidas" type="button" role="tab" aria-controls="tab-salidas" aria-selected="false"><i class="bi bi-clock-history me-1"></i>Historial de salidas</button>
+    </li>
+</ul>
+
+<div class="tab-content" id="contenidoRegistro">
+<div class="tab-pane fade show active" id="tab-inventario" role="tabpanel" aria-labelledby="tab-inventario-link" tabindex="0">
+<div class="tabla-local">
+
 <table
-    class="table table-bordered table-striped align-middle mb-5"
+    class="table table-bordered table-striped align-middle"
+    data-tabla-local
 >
 
     <thead class="table-dark">
@@ -636,9 +649,14 @@ $activos = $conn->query("
 
 </table>
 
+</div>
+</div>
+
 <!-- =====================================================
      HISTORIAL
 ====================================================== -->
+
+<div class="tab-pane fade" id="tab-salidas" role="tabpanel" aria-labelledby="tab-salidas-link" tabindex="0">
 
 <h4
     class="text-secondary mb-3"
@@ -648,8 +666,11 @@ $activos = $conn->query("
 
 </h4>
 
+<div class="tabla-local">
+
 <table
     class="table table-bordered table-hover align-middle"
+    data-tabla-local
 >
 
     <thead class="table-secondary">
@@ -781,10 +802,15 @@ $activos = $conn->query("
 </table>
 
 </div>
+</div>
+</div>
+
+</div>
 
 <script
     src="js/bootstrap.bundle.min.js"
 ></script>
+<script src="js/tablas-local.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <?php if (isset($mensaje)): ?>
 <script>

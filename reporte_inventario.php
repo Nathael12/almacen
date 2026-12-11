@@ -6,6 +6,8 @@ ob_start();
 date_default_timezone_set('America/Mexico_City');
 
 session_start();
+require_once("common/permisos.php");
+requierePermiso('reportes_ver');
 
 if (!isset($_SESSION['usuario'])) {
     ob_end_clean();
@@ -14,7 +16,7 @@ if (!isset($_SESSION['usuario'])) {
 }
 
 require('fpdf186/fpdf.php');
-include("common/conexion.php");
+require_once("common/conexion.php");
 
 // =====================================================
 // FUNCIÓN PARA TEXTO EN PDF

@@ -1,6 +1,8 @@
 <?php
+require_once '../common/permisos.php';
+requierePermiso('productos_crear');
 
-include("../common/conexion.php");
+require_once("../common/conexion.php");
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 

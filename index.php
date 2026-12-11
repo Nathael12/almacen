@@ -1,13 +1,14 @@
 <?php
 
 session_start();
+require_once("common/conexion.php");
+require_once("common/permisos.php");
+requiereSesion();
 
 if (!isset($_SESSION['usuario'])) {
     header("Location: login.php");
     exit();
 }
-
-include("common/conexion.php");
 
 $total_productos = 0;
 
@@ -139,6 +140,62 @@ $ultimas_salidas = $conn->query("
     LIMIT 5
 ");
 
+// Datos de solo lectura para las visualizaciones del dashboard.
+$salidas_semanales = [];
+$result_salidas_semanales = $conn->query("
+    SELECT YEARWEEK(fecha_salida, 3) AS semana,
+           MIN(fecha_salida) AS fecha_inicio,
+           SUM(cantidad_usada) AS total
+    FROM salidas
+    WHERE fecha_salida >= DATE_SUB(CURDATE(), INTERVAL 7 WEEK)
+    GROUP BY YEARWEEK(fecha_salida, 3)
+    ORDER BY semana ASC
+");
+if ($result_salidas_semanales) {
+    while ($dato = $result_salidas_semanales->fetch_assoc()) {
+        $salidas_semanales[] = [
+            'etiqueta' => 'Sem. ' . date('W', strtotime($dato['fecha_inicio'])),
+            'total' => (int)$dato['total']
+        ];
+    }
+}
+
+$estado_lotes_grafica = ['vigentes' => 0, 'por_caducar' => 0, 'vencidos' => 0];
+$result_estado_lotes = $conn->query("
+    SELECT
+        SUM(CASE WHEN fecha_caducidad IS NOT NULL AND fecha_caducidad < CURDATE() THEN 1 ELSE 0 END) AS vencidos,
+        SUM(CASE WHEN fecha_caducidad BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY) THEN 1 ELSE 0 END) AS por_caducar,
+        SUM(CASE WHEN fecha_caducidad IS NULL OR fecha_caducidad > DATE_ADD(CURDATE(), INTERVAL 7 DAY) THEN 1 ELSE 0 END) AS vigentes
+    FROM lotes
+    WHERE estado = 1 AND fecha_salida IS NULL AND cantidad > 0
+");
+if ($result_estado_lotes && $fila_estado = $result_estado_lotes->fetch_assoc()) {
+    $estado_lotes_grafica = [
+        'vigentes' => (int)$fila_estado['vigentes'],
+        'por_caducar' => (int)$fila_estado['por_caducar'],
+        'vencidos' => (int)$fila_estado['vencidos']
+    ];
+}
+
+$stock_productos_grafica = [];
+$result_stock_grafica = $conn->query("
+    SELECT p.nombre_comercial, SUM(l.cantidad) AS stock
+    FROM lotes l
+    INNER JOIN productos p ON p.id_producto = l.producto_id
+    WHERE l.estado = 1 AND l.fecha_salida IS NULL AND l.cantidad > 0 AND p.estado = 1
+    GROUP BY p.id_producto, p.nombre_comercial
+    ORDER BY stock DESC, p.nombre_comercial ASC
+    LIMIT 6
+");
+if ($result_stock_grafica) {
+    while ($dato = $result_stock_grafica->fetch_assoc()) {
+        $stock_productos_grafica[] = [
+            'producto' => normalizarNombreProducto($dato['nombre_comercial']),
+            'stock' => (int)$dato['stock']
+        ];
+    }
+}
+
 ?>
 
 <!DOCTYPE html>
@@ -163,559 +220,7 @@ $ultimas_salidas = $conn->query("
     href="css/bootstrap.min.css"
     >
 
-    <link
-        rel="stylesheet"
-        href="css/bootstrap-icons.css"
-    >
-
-    <!-- =====================================================
-         ESTILOS DEL INDEX - PALETA OSCURA (igual a reportes.php)
-    ====================================================== -->
-
-    <style>
-
-        /* ==========================================
-           FONDO GENERAL
-        ========================================== */
-
-        body {
-
-            background-image:
-                linear-gradient(
-                    rgba(0, 0, 0, 0.88),
-                    rgba(0, 0, 0, 0.88)
-                ),
-                url('imagenes/fondoPrin.jpg');
-
-            background-size: cover;
-
-            background-repeat: no-repeat;
-
-            background-position: center;
-
-            background-attachment: fixed;
-
-            min-height: 100vh;
-
-            color: #ffffff;
-
-        }
-
-        /* ==========================================
-           BIENVENIDA
-        ========================================== */
-
-        .dashboard-bienvenida {
-
-            background:
-                rgba(15, 15, 15, 0.90);
-
-            border:
-                1px solid rgba(255, 255, 255, 0.12);
-
-            color:
-                #ffffff;
-
-            border-radius:
-                15px;
-
-            padding:
-                30px;
-
-            margin-bottom:
-                25px;
-
-            box-shadow:
-                0 8px 25px rgba(0, 0, 0, 0.55);
-
-        }
-
-        .dashboard-bienvenida h2 {
-
-            font-weight:
-                700;
-
-            color:
-                #ffffff !important;
-
-            text-shadow:
-                2px 2px 10px rgba(0, 0, 0, 0.8);
-
-        }
-
-        .dashboard-bienvenida p {
-
-            color:
-                #eeeeee !important;
-
-            margin-bottom:
-                0;
-
-        }
-
-        /* ==========================================
-           TARJETAS ESTADÍSTICAS
-        ========================================== */
-
-        .stat-card {
-
-            background:
-                rgba(35, 35, 35, 0.95);
-
-            border:
-                1px solid rgba(255, 255, 255, 0.18);
-
-            border-radius:
-                12px;
-
-            transition:
-                all 0.2s ease-in-out;
-
-            height:
-                100%;
-
-            box-shadow:
-                0 4px 12px rgba(0, 0, 0, 0.35);
-
-            color:
-                #ffffff;
-
-        }
-
-        .stat-card:hover {
-
-            transform:
-                translateY(-3px);
-
-            border-color:
-                rgba(255, 255, 255, 0.30);
-
-            box-shadow:
-                0 7px 18px rgba(0, 0, 0, 0.50);
-
-        }
-
-        .stat-icon {
-
-            width:
-                55px;
-
-            height:
-                55px;
-
-            border-radius:
-                12px;
-
-            display:
-                flex;
-
-            align-items:
-                center;
-
-            justify-content:
-                center;
-
-            font-size:
-                1.5rem;
-
-        }
-
-        .stat-number {
-
-            font-size:
-                1.8rem;
-
-            font-weight:
-                700;
-
-            color:
-                #ffffff;
-
-        }
-
-        .stat-title {
-
-            color:
-                #cbd5e1 !important;
-
-            font-size:
-                0.9rem;
-
-            margin:
-                0;
-
-        }
-
-        /* ==========================================
-           CONTENEDORES / CARDS
-        ========================================== */
-
-        .dashboard-card {
-
-            background:
-                rgba(15, 15, 15, 0.90);
-
-            border:
-                1px solid rgba(255, 255, 255, 0.12);
-
-            border-radius:
-                15px;
-
-            padding:
-                20px;
-
-            box-shadow:
-                0 8px 25px rgba(0, 0, 0, 0.55);
-
-            height:
-                100%;
-
-            color:
-                #ffffff;
-
-        }
-
-        .dashboard-card-title {
-
-            font-weight:
-                700;
-
-            margin-bottom:
-                20px;
-
-            color:
-                #ffffff !important;
-
-            text-shadow:
-                1px 1px 5px rgba(0, 0, 0, 0.7);
-
-        }
-
-/* ==========================================
-           TABLAS DENTRO DE CARDS
-        ========================================== */
-
-        .dashboard-card .table {
-
-            color:
-                #e5e7eb;
-
-            --bs-table-bg: transparent;
-
-            --bs-table-color: #e5e7eb;
-
-            --bs-table-hover-bg: rgba(255, 255, 255, 0.05);
-
-            --bs-table-hover-color: #ffffff;
-
-            border-color:
-                rgba(255, 255, 255, 0.12);
-
-        }
-
-.dashboard-card .table thead th {
-
-            color:
-                #cbd5e1;
-
-            border-color:
-                rgba(255, 255, 255, 0.15);
-
-            font-weight:
-                600;
-
-            font-size:
-                0.85rem;
-
-            text-transform:
-                uppercase;
-
-            letter-spacing:
-                0.5px;
-
-        }
-
-.dashboard-card .table td {
-
-            color:
-                #e5e7eb;
-
-            border-color:
-                rgba(255, 255, 255, 0.08);
-
-            vertical-align:
-                middle;
-
-        }
-
-        /* ==========================================
-           LIST GROUP (últimas salidas)
-        ========================================== */
-
-        .dashboard-card .list-group-item {
-
-            background:
-                transparent;
-
-            color:
-                #e5e7eb;
-
-            border-color:
-                rgba(255, 255, 255, 0.08) !important;
-
-        }
-
-.dashboard-card .list-group-item strong {
-
-            color:
-                #ffffff;
-
-        }
-
-/* ==========================================
-           BADGES
-        ========================================== */
-
-        .badge {
-
-            border-radius:
-                7px;
-
-            font-weight:
-                600;
-
-            padding:
-                0.45rem 0.65rem;
-
-        }
-
-/* ==========================================
-           ALERTA VENCIDOS
-        ========================================== */
-
-        .alert-danger {
-
-            background:
-                rgba(120, 20, 20, 0.85);
-
-            border:
-                1px solid rgba(255, 100, 100, 0.35);
-
-            color:
-                #ffe5e5;
-
-            border-radius:
-                12px;
-
-            box-shadow:
-                0 5px 15px rgba(0, 0, 0, 0.4);
-
-        }
-
-/* ==========================================
-           ACCESOS RÁPIDOS
-        ========================================== */
-
-        .acceso-rapido {
-
-            text-decoration:
-                none;
-
-            color:
-                inherit;
-
-            display:
-                block;
-
-        }
-
-        .acceso-item {
-
-            padding:
-                18px 15px;
-
-            background:
-                rgba(35, 35, 35, 0.95);
-
-            border:
-                1px solid rgba(255, 255, 255, 0.18);
-
-            border-radius:
-                12px;
-
-            text-align:
-                center;
-
-            transition:
-                all 0.2s ease-in-out;
-
-            height:
-                100%;
-
-            box-shadow:
-                0 4px 12px rgba(0, 0, 0, 0.35);
-
-        }
-
-        .acceso-item:hover {
-
-            background:
-                rgba(50, 50, 50, 0.98);
-
-            border-color:
-                rgba(255, 255, 255, 0.30);
-
-            transform:
-                translateY(-3px);
-
-            box-shadow:
-                0 7px 18px rgba(0, 0, 0, 0.50);
-
-        }
-
-.acceso-item strong {
-
-            color:
-                #ffffff;
-
-        }
-
-.acceso-item .text-muted {
-
-            color:
-                #cbd5e1 !important;
-
-        }
-
-        .acceso-icon {
-
-            font-size:
-                1.8rem;
-
-            margin-bottom:
-                8px;
-
-        }
-
-/* ==========================================
-           BOTONES OUTLINE (adaptados al tema oscuro)
-        ========================================== */
-
-        .btn-outline-primary,
-        .btn-outline-danger {
-
-            background-color:
-                #747e88;
-
-            border-color:
-                #747e88;
-
-            color:
-                #ffffff;
-
-            border-radius:
-                7px;
-
-            font-weight:
-                600;
-
-            transition:
-                all 0.2s ease-in-out;
-
-        }
-
-.btn-outline-primary:hover,
-        .btn-outline-danger:hover {
-
-            background-color:
-                #66707a;
-
-            border-color:
-                #66707a;
-
-            color:
-                #ffffff;
-
-            transform:
-                translateY(-1px);
-
-            box-shadow:
-                0 4px 10px rgba(0, 0, 0, 0.35);
-
-        }
-
-/* ==========================================
-           RESPONSIVE
-        ========================================== */
-
-        @media (max-width: 575.98px) {
-
-            .dashboard-bienvenida {
-
-                padding:
-                    22px 20px;
-
-            }
-
-            .dashboard-bienvenida h2 {
-
-                font-size:
-                    1.45rem;
-
-            }
-
-            .dashboard-card {
-
-                padding:
-                    16px;
-
-            }
-
-            .stat-number {
-
-                font-size:
-                    1.55rem;
-
-            }
-
-        }
-
-.acceso-rapido:focus-visible {
-
-            outline:
-                3px solid #747e88;
-
-            outline-offset:
-                3px;
-
-            border-radius:
-                12px;
-
-        }
-
-@media (prefers-reduced-motion: reduce) {
-
-            *,
-            *::before,
-            *::after {
-
-                scroll-behavior:
-                    auto !important;
-
-                transition-duration:
-                    0.01ms !important;
-
-                animation-duration:
-                    0.01ms !important;
-
-                animation-iteration-count:
-                    1 !important;
-
-            }
-
-        }
-
-    </style>
+    <link rel="stylesheet" href="css/tema.css">
 
 </head>
 
@@ -723,7 +228,7 @@ $ultimas_salidas = $conn->query("
 
 <?php include("navbar.php"); ?>
 
-<div class="container py-4">
+<div class="container-fluid dashboard-page px-lg-4">
 
     <!-- ==========================================
          BIENVENIDA
@@ -754,7 +259,7 @@ $ultimas_salidas = $conn->query("
          ESTADÍSTICAS
     =========================================== -->
 
-    <div class="row g-4 mb-4">
+    <div class="row g-2 mb-2 dashboard-stats">
 
         <!-- PRODUCTOS -->
 
@@ -943,15 +448,71 @@ $ultimas_salidas = $conn->query("
 
             </div>
 
+            <a href="lotes.php" class="btn btn-outline-danger btn-sm ms-auto flex-shrink-0">
+                <i class="bi bi-stack me-1"></i>Ver lotes
+            </a>
+
         </div>
 
     <?php endif; ?>
+
+    <section class="row g-2 mb-2 dashboard-charts" aria-label="Gráficas del inventario">
+        <div class="col-lg-4"><div class="dashboard-card chart-card">
+            <h5 class="dashboard-card-title"><i class="bi bi-graph-up-arrow me-2 text-primary"></i>Salidas por semana</h5>
+            <div class="chart-frame"><canvas id="chartSalidasSemanales" aria-label="Salidas por semana"></canvas></div>
+        </div></div>
+        <div class="col-lg-4"><div class="dashboard-card chart-card">
+            <h5 class="dashboard-card-title"><i class="bi bi-pie-chart-fill me-2 text-warning"></i>Estado de los lotes</h5>
+            <div class="chart-frame"><canvas id="chartEstadoLotes" aria-label="Estado actual de los lotes"></canvas></div>
+        </div></div>
+        <div class="col-lg-4"><div class="dashboard-card chart-card">
+            <h5 class="dashboard-card-title"><i class="bi bi-bar-chart-fill me-2 text-success"></i>Stock por producto</h5>
+            <div class="chart-frame"><canvas id="chartStockProductos" aria-label="Stock por producto"></canvas></div>
+        </div></div>
+    </section>
+
+    <section class="row g-2 mb-2 dashboard-recent" aria-label="Movimientos recientes">
+        <div class="col-lg-6"><div class="dashboard-card recent-card">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <h5 class="dashboard-card-title mb-0"><i class="bi bi-hourglass-split me-2 text-warning"></i>Próximos a caducar</h5>
+                <a href="lotes.php" class="btn btn-outline-primary btn-sm">Ver todos</a>
+            </div>
+            <div class="recent-list">
+                <?php if ($proximos_caducar && $proximos_caducar->num_rows > 0): ?>
+                    <?php while ($lote = $proximos_caducar->fetch_assoc()): $dias = (int)$lote['dias_restantes']; ?>
+                    <div class="recent-item"><span class="text-truncate fw-semibold"><?= htmlspecialchars(normalizarNombreProducto($lote['nombre_comercial'] ?? '-')) ?></span><span class="small text-secondary"><?= date('d/m/Y', strtotime($lote['fecha_caducidad'])) ?></span><span class="badge <?= $dias <= 7 ? 'bg-warning text-dark' : 'bg-success' ?>"><?= $dias ?> días</span></div>
+                    <?php endwhile; ?>
+                <?php else: ?><div class="empty-state"><i class="bi bi-check-circle-fill text-success me-2"></i>No hay lotes próximos a caducar.</div><?php endif; ?>
+            </div>
+        </div></div>
+        <div class="col-lg-6"><div class="dashboard-card recent-card">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <h5 class="dashboard-card-title mb-0"><i class="bi bi-box-arrow-up-right me-2 text-danger"></i>Últimas salidas</h5>
+                <a href="registro.php" class="btn btn-outline-primary btn-sm">Ver todas</a>
+            </div>
+            <div class="recent-list">
+                <?php if ($ultimas_salidas && $ultimas_salidas->num_rows > 0): ?>
+                    <?php while ($salida = $ultimas_salidas->fetch_assoc()): ?>
+                    <div class="recent-item"><span class="text-truncate fw-semibold"><?= htmlspecialchars(normalizarNombreProducto($salida['nombre_comercial'] ?? '-')) ?></span><span class="small text-secondary"><?= !empty($salida['fecha_salida']) ? date('d/m/Y', strtotime($salida['fecha_salida'])) : '-' ?></span><span class="badge bg-danger-subtle text-danger-emphasis">-<?= (int)$salida['cantidad_usada'] ?> <?= htmlspecialchars($salida['nombre_unidad'] ?? '') ?></span></div>
+                    <?php endwhile; ?>
+                <?php else: ?><div class="empty-state"><i class="bi bi-inbox me-2"></i>No hay salidas registradas.</div><?php endif; ?>
+            </div>
+        </div></div>
+    </section>
+
+    <nav class="dashboard-quick-access" aria-label="Accesos rápidos">
+        <span class="quick-access-label"><i class="bi bi-lightning-charge-fill me-1"></i>Accesos rápidos</span>
+        <a class="btn btn-light" href="productos.php"><i class="bi bi-box-seam me-1"></i>Productos</a>
+        <a class="btn btn-light" href="lotes.php"><i class="bi bi-stack me-1"></i>Lotes</a>
+        <a class="btn btn-light" href="registro.php"><i class="bi bi-clipboard2-check me-1"></i>Registros</a>
+        <a class="btn btn-light" href="reportes.php"><i class="bi bi-bar-chart-line me-1"></i>Reportes</a>
+    </nav>
 
     <!-- ==========================================
          CONTENIDO PRINCIPAL
     =========================================== -->
 
-    <div class="row g-4 mb-4">
+    <div class="row g-4 mb-4 d-none">
 
         <!-- LOTES PRÓXIMOS A CADUCAR -->
 
@@ -1421,6 +982,41 @@ $ultimas_salidas = $conn->query("
 </div>
 
 <script src="js/bootstrap.bundle.min.js"></script>
+<script src="js/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    Chart.defaults.color = '#61758a';
+    Chart.defaults.font.family = 'Inter, Segoe UI, sans-serif';
+
+    const etiquetasSemanas = <?= json_encode(array_column($salidas_semanales, 'etiqueta'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+    const datosSemanas = <?= json_encode(array_column($salidas_semanales, 'total'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+    const estadoLotes = <?= json_encode(array_values($estado_lotes_grafica), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+    const etiquetasStock = <?= json_encode(array_column($stock_productos_grafica, 'producto'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+    const datosStock = <?= json_encode(array_column($stock_productos_grafica, 'stock'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+
+    const gridColor = 'rgba(36, 59, 83, .08)';
+    const lineCanvas = document.getElementById('chartSalidasSemanales');
+    if (lineCanvas) new Chart(lineCanvas, {
+        type: 'line',
+        data: { labels: etiquetasSemanas, datasets: [{ label: 'Unidades de salida', data: datosSemanas, borderColor: '#087f8c', backgroundColor: 'rgba(8,127,140,.14)', fill: true, tension: .35, pointRadius: 3, pointBackgroundColor: '#f49b36' }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } }, y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0 } } } }
+    });
+
+    const doughnutCanvas = document.getElementById('chartEstadoLotes');
+    if (doughnutCanvas) new Chart(doughnutCanvas, {
+        type: 'doughnut',
+        data: { labels: ['Vigentes', 'Por caducar', 'Vencidos'], datasets: [{ data: estadoLotes, backgroundColor: ['#35a985', '#f4ae3b', '#e56b6f'], borderColor: '#fff', borderWidth: 3, hoverOffset: 5 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '66%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 12, font: { size: 10 } } } } }
+    });
+
+    const stockCanvas = document.getElementById('chartStockProductos');
+    if (stockCanvas) new Chart(stockCanvas, {
+        type: 'bar',
+        data: { labels: etiquetasStock, datasets: [{ label: 'Unidades disponibles', data: datosStock, backgroundColor: ['#087f8c', '#25a9a0', '#f49b36', '#76c7b7', '#f2c15c', '#56a9d0'], borderRadius: 6, maxBarThickness: 18 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0 } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } } }
+    });
+});
+</script>
 
 </body>
 </html>

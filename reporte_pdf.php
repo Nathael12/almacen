@@ -1,7 +1,9 @@
 <?php
+require_once 'common/permisos.php';
+requierePermiso('reportes_ver');
 
 require('fpdf186/fpdf.php');
-include('common/conexion.php');
+require_once('common/conexion.php');
 
 $mes = isset($_GET['mes']) ? intval($_GET['mes']) : date('n');
 $anio = isset($_GET['anio']) ? intval($_GET['anio']) : date('Y');

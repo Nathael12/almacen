@@ -1,6 +1,8 @@
 <?php
 session_start();
-include("../common/conexion.php");
+require_once("../common/permisos.php");
+requierePermiso('lotes_borrar');
+require_once("../common/conexion.php");
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['id_lote'])) {
     $id_lote = intval($_POST['id_lote']);

@@ -1,6 +1,8 @@
 <?php
+require_once '../common/permisos.php';
+requierePermiso('salidas_crear');
 
-include("../common/conexion.php");
+require_once("../common/conexion.php");
 
 header('Content-Type: application/json; charset=utf-8');
 

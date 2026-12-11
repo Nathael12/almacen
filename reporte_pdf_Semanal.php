@@ -1,9 +1,11 @@
 <?php
+require_once 'common/permisos.php';
+requierePermiso('reportes_ver');
 
 date_default_timezone_set('America/Mexico_City');
 
 require('fpdf186/fpdf.php');
-include("common/conexion.php");
+require_once("common/conexion.php");
 
 function pdfTexto($texto)
 {
